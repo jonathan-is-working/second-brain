@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="/css/graph.css">
 <link rel="stylesheet" href="/css/activity.css">
 <link rel="stylesheet" href="/css/history.css">
+<link rel="stylesheet" href="/css/palette.css">
 <script src="/js/core.js" defer></script>
 <script src="/js/tasks.js" defer></script>
 <script src="/js/today.js" defer></script>
@@ -21,12 +22,14 @@
 <script src="/js/graph.js" defer></script>
 <script src="/js/activity.js" defer></script>
 <script src="/js/history.js" defer></script>
+<script src="/js/palette.js" defer></script>
 <script src="/js/main.js" defer></script>
 </head>
 <body>
 <div class="shell">
   <aside class="sidebar">
     <div class="brand"><span class="logo"></span><span>Second Brain</span></div>
+    <button class="search-trigger" id="open-palette"><span data-i18n="search">Search or ask</span><kbd>Ctrl K</kbd></button>
     <nav id="nav">
       <a href="#/today" data-view="today"><i class="ico ico-today"></i><span data-i18n="today">Today</span></a>
       <a href="#/journal" data-view="journal"><i class="ico ico-journal"></i><span data-i18n="journal">Journal</span></a>
@@ -47,6 +50,13 @@
   <main id="view" tabindex="-1"></main>
 </div>
 
+<div id="palette" class="palette" hidden>
+  <div class="palette-box">
+    <input id="palette-input" autocomplete="off" spellcheck="false">
+    <div id="palette-results" class="palette-results"></div>
+    <div class="palette-hint" data-i18n="paletteHint">Enter asks your notes · Esc closes</div>
+  </div>
+</div>
 <div id="drawer" class="drawer" hidden><div class="drawer-box"><button class="ghost drawer-close" id="drawer-close">✕</button><div id="drawer-body"></div></div></div>
 <div id="toasts" class="toasts"></div>
 <div id="locked" class="locked" hidden>
