@@ -42,6 +42,7 @@ const KINDS: &[&str] = &[
     "calendar_restore",
     "reset",
     "ui_language",
+    "journal_save",
 ];
 
 /// Held until dropped, including when a process exits unexpectedly.
@@ -574,6 +575,10 @@ fn execute(mut brain: Brain, kind: &str, p: &Value) -> Result<Value> {
             let restored = crate::gcal_admin::restore(&brain, &be, &file)?;
             brain.conn.execute("DELETE FROM kv WHERE key GLOB 'api_primary_events_*'", [])?;
             json!({"restored":restored})
+        }
+        "journal_save" => {
+            let day = crate::util::parse_date(text(p, "date")?).context("invalid date")?;
+            json!({"version":crate::api_workspace::save_journal(&brain, day, text(p, "text")?, text(p, "version")?)?})
         }
         "ui_language" => {
             let language = text(p, "language")?;

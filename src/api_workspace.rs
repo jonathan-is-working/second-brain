@@ -1,6 +1,6 @@
 //! Read models shared by the private mobile API.
 use crate::{Brain, actions, planner, tasks};
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, bail, ensure};
 use chrono::{Datelike, Duration, NaiveDate};
 use rusqlite::types::ValueRef;
 use serde_json::{Value, json};
@@ -22,6 +22,7 @@ pub(crate) fn read(brain: &Brain, route: &str, query: &Query) -> Result<Value> {
         "history" => history(brain, query),
         "search" => search(brain, query),
         "synth" => synthesis(brain, query),
+        "journal" => journal(brain, query),
         _ => bail!("unknown route"),
     }
 }
@@ -102,7 +103,7 @@ fn agenda(brain: &Brain, query: &Query) -> Result<Value> {
     let end = brain.day_start(to);
     let mut items = rows(
         brain,
-        "SELECT id, 'event' AS kind, source, coalesce(title,'Occupé') AS title, start, end FROM busy WHERE end > ?1 AND start < ?2 ORDER BY start",
+        "SELECT id, 'event' AS kind, source, coalesce(title,'Busy') AS title, start, end FROM busy WHERE end > ?1 AND start < ?2 ORDER BY start",
         rusqlite::params![crate::util::ts(start), crate::util::ts(end)],
     )?;
     let cached =
@@ -275,6 +276,29 @@ fn search(brain: &Brain, query: &Query) -> Result<Value> {
     Ok(json!({"hits":hits}))
 }
 
+/// Path, content and version of one day's journal (empty when not written yet).
+fn journal(brain: &Brain, query: &Query) -> Result<Value> {
+    let day = date(brain, query)?;
+    let relative = format!("journal/{day}.md");
+    let path = brain.vault().join(&relative);
+    let content = if path.is_file() { std::fs::read_to_string(&path)? } else { String::new() };
+    Ok(json!({"date":day,"path":relative,"exists":path.is_file(),"content":content,
+        "version":crate::util::sha256_hex(&content)}))
+}
+
+/// Write one day's journal. `version` is the hash read with it: a stale version is refused
+/// so an edit made elsewhere (editor, phone sync) is never overwritten.
+pub(crate) fn save_journal(brain: &Brain, day: NaiveDate, text: &str, version: &str) -> Result<String> {
+    ensure!(text.len() <= 2 * 1024 * 1024, "journal too large");
+    let relative = format!("journal/{day}.md");
+    let path = brain.vault().join(&relative);
+    let current = if path.is_file() { std::fs::read_to_string(&path)? } else { String::new() };
+    ensure!(crate::util::sha256_hex(&current) == version, "Journal changed elsewhere. Reload it before saving.");
+    crate::util::atomic_write(&path, text)?;
+    actions::log(&brain.conn, "user", "journal_saved", &relative, None)?;
+    Ok(crate::util::sha256_hex(text))
+}
+
 fn synthesis(brain: &Brain, query: &Query) -> Result<Value> {
     let period = crate::synth::Period::parse(query.get("period").map(String::as_str).unwrap_or("day"))?;
     let (start, _) = crate::synth::bounds(period, date(brain, query)?);
@@ -289,6 +313,24 @@ fn synthesis(brain: &Brain, query: &Query) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn journal_saves_refuse_a_stale_version() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        Brain::init(dir.path())?;
+        let brain = Brain::open(dir.path())?;
+        let day = NaiveDate::from_ymd_opt(2026, 12, 8).unwrap();
+        let empty = crate::util::sha256_hex("");
+        let v1 = save_journal(&brain, day, "# Day\nfirst", &empty)?;
+        assert_eq!(std::fs::read_to_string(brain.vault().join("journal/2026-12-08.md"))?, "# Day\nfirst");
+        // A second writer still holding the empty version must not overwrite the note.
+        assert!(save_journal(&brain, day, "# Day\nother", &empty).is_err());
+        save_journal(&brain, day, "# Day\nsecond", &v1)?;
+        let read = journal(&brain, &HashMap::from([("date".to_string(), "2026-12-08".to_string())]))?;
+        assert_eq!(read["content"], "# Day\nsecond");
+        assert_eq!(read["version"], crate::util::sha256_hex("# Day\nsecond"));
+        Ok(())
+    }
 
     #[test]
     fn note_reads_are_confined_to_vault_markdown() -> Result<()> {
