@@ -265,7 +265,7 @@ et annulable (`sb log`, puis `sb undo <id>`).
 5. **Les listes en un bloc** : numérotation qui se suit, ou puces collées, avec une
    ligne d'intro qui finit par `:`. Une liste = une idée complète.
 6. **Les liens seuls sur une ligne** (`https://…`, `crt.sh`) deviennent des
-   ressources à explorer. Ajoute un mot de contexte (« pour les labs SIEM ») et le
+   ressources à explorer. Ajoute un mot de contexte (« pour le projet recettes ») et le
    rangement sera meilleur.
 7. **`[[Nom]]`** pour forcer un rattachement à une note qui existe.
 8. **Ne mets pas d'instructions pour l'IA** dans tes notes en espérant qu'elle les
