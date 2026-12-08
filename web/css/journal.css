@@ -1,0 +1,14 @@
+/* Journal */
+.journal { display: grid; grid-template-columns: 1fr 300px; gap: 16px; height: calc(100vh - 150px); min-height: 420px; }
+@media (max-width: 1100px) { .journal { grid-template-columns: 1fr; height: auto; } }
+.editor-card { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.editor-bar { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--border); background: var(--surface-2); }
+.editor {
+  flex: 1; width: 100%; resize: none; border: 0; outline: none; padding: 20px 24px; background: var(--surface);
+  font: 15px/1.75 var(--mono); color: var(--text); min-height: 360px; tab-size: 2;
+}
+.editor-preview { flex: 1; overflow: auto; padding: 20px 26px; }
+.save-state { color: var(--muted); font-size: 12px; }
+.cheats { font-size: 13px; }
+.cheats dt { font-family: var(--mono); color: var(--accent-2); font-size: 12.5px; margin-top: 10px; }
+.cheats dd { margin: 2px 0 0; color: var(--text-2); }
