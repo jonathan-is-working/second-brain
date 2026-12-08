@@ -138,19 +138,53 @@ fn enqueue(brain: &Brain, req: &JobRequest) -> Result<Job> {
     job(brain, &req.request_id)?.context("job disappeared")
 }
 
+/// How the HTTP service is exposed.
+pub enum Mode {
+    /// Private API for remote clients (the Android app), behind HTTPS or a private network.
+    /// SB_API_TOKEN supplies a revocable credential; changing it and restarting revokes old clients.
+    Api { origins: Vec<String> },
+    /// Local web UI on this machine: a fresh token per run, handed to the browser in the URL
+    /// fragment (never sent to the server or logged). Runs alongside the daemon: every mutation
+    /// still takes the operation lock.
+    Web { open: bool },
+}
+
 /// Start behind an HTTPS reverse proxy or an encrypted private network endpoint.
-/// SB_API_TOKEN supplies a revocable credential; changing it and restarting revokes old clients.
 pub fn run(home: &Path, bind: &str, origins: Vec<String>) -> Result<()> {
-    let _controller = controller_lock(home)?;
-    let secret =
-        std::env::var("SB_API_TOKEN").context("set SB_API_TOKEN to a random secret (at least 24 characters)")?;
-    ensure!(secret.len() >= 24, "SB_API_TOKEN must contain at least 24 characters");
+    serve(home, bind, Mode::Api { origins })
+}
+
+pub fn serve(home: &Path, bind: &str, mode: Mode) -> Result<()> {
+    let web = matches!(mode, Mode::Web { .. });
+    let _controller = if web { None } else { Some(controller_lock(home)?) };
+    let secret = if web {
+        let mut bytes = [0u8; 24];
+        getrandom::getrandom(&mut bytes).map_err(|e| anyhow::anyhow!("rng: {e}"))?;
+        hex::encode(bytes)
+    } else {
+        let secret =
+            std::env::var("SB_API_TOKEN").context("set SB_API_TOKEN to a random secret (at least 24 characters)")?;
+        ensure!(secret.len() >= 24, "SB_API_TOKEN must contain at least 24 characters");
+        secret
+    };
     let brain = Brain::open(home)?;
     schema(&brain)?;
     // An interrupted operation may already have committed side effects. Preserve its record
     // for explicit review rather than silently running it a second time.
     brain.conn.execute("UPDATE api_jobs SET status='failed',error='Service interrupted. Check the activity log before retrying.',updated_at=CURRENT_TIMESTAMP WHERE status='running'", [])?;
     let http = tiny_http::Server::http(bind).map_err(|e| anyhow::anyhow!("HTTP listener: {e}"))?;
+    let port = http.server_addr().to_ip().map(|a| a.port()).context("HTTP listener has no TCP address")?;
+    let origins = match mode {
+        Mode::Api { origins } => origins,
+        Mode::Web { open } => {
+            let url = format!("http://127.0.0.1:{port}/#token={secret}");
+            println!("Second Brain web UI: {url}\n(local only, Ctrl-C to stop)");
+            if open {
+                open_browser(&url);
+            }
+            vec![format!("http://127.0.0.1:{port}"), format!("http://localhost:{port}")]
+        }
+    };
     let stop = Arc::new(AtomicBool::new(false));
     let signal = stop.clone();
     ctrlc::set_handler(move || {
@@ -163,12 +197,58 @@ pub fn run(home: &Path, bind: &str, origins: Vec<String>) -> Result<()> {
     tracing::info!(%bind, "Second Brain API ready");
     while !stop.load(Ordering::SeqCst) {
         if let Some(req) = http.recv_timeout(Duration::from_millis(250))? {
+            if web && let Some((body, content_type)) = static_asset(&req) {
+                let mut res = Response::from_string(body);
+                for (name, value) in [
+                    ("Content-Type", content_type),
+                    ("Cache-Control", "no-cache"),
+                    ("X-Content-Type-Options", "nosniff"),
+                    ("Referrer-Policy", "no-referrer"),
+                    (
+                        "Content-Security-Policy",
+                        "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'",
+                    ),
+                ] {
+                    res.add_header(Header::from_bytes(name, value).unwrap());
+                }
+                let _ = req.respond(res);
+                continue;
+            }
             handle(req, &brain, &secret, &origins, &tx);
         }
     }
     drop(tx);
     worker.join().map_err(|_| anyhow::anyhow!("worker panicked"))??;
     Ok(())
+}
+
+/// The web UI: static files compiled into the binary; they hold no data.
+const HTML: &str = "text/html; charset=utf-8";
+const CSS: &str = "text/css; charset=utf-8";
+const JS: &str = "text/javascript; charset=utf-8";
+const ASSETS: &[(&str, &str, &str)] = &[
+    ("/", include_str!("../web/index.html"), HTML),
+    ("/css/base.css", include_str!("../web/css/base.css"), CSS),
+    ("/js/core.js", include_str!("../web/js/core.js"), JS),
+    ("/js/main.js", include_str!("../web/js/main.js"), JS),
+];
+
+fn static_asset(req: &Request) -> Option<(&'static str, &'static str)> {
+    if *req.method() != Method::Get {
+        return None;
+    }
+    let path = req.url().split(['?', '#']).next().unwrap_or("");
+    let path = if path == "/index.html" { "/" } else { path };
+    ASSETS.iter().find(|(p, _, _)| *p == path).map(|(_, body, mime)| (*body, *mime))
+}
+
+fn open_browser(url: &str) {
+    let opener = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
+    let _ = std::process::Command::new(opener)
+        .arg(url)
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn();
 }
 fn worker_loop(home: &Path, wake: mpsc::Receiver<()>, stop: Arc<AtomicBool>) -> Result<()> {
     while !stop.load(Ordering::SeqCst) {

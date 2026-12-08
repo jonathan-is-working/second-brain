@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Second Brain</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%237c6cf2'/%3E%3Ccircle cx='11' cy='12' r='3' fill='white'/%3E%3Ccircle cx='21' cy='11' r='2.5' fill='white'/%3E%3Ccircle cx='16' cy='21' r='3.5' fill='white'/%3E%3Cpath d='M11 12L21 11L16 21Z' stroke='white' stroke-width='1.4' fill='none'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/css/base.css">
+<script src="/js/core.js" defer></script>
+<script src="/js/main.js" defer></script>
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand"><span class="logo"></span><span>Second Brain</span></div>
+    <nav id="nav">
+    </nav>
+    <div class="sidebar-foot">
+      <div id="status" class="status"></div>
+      <div class="foot-actions">
+        <button class="ghost small" id="lang-toggle" title="Language">EN</button>
+        <button class="ghost small" id="theme-toggle" title="Theme">☾ / ☀</button>
+      </div>
+    </div>
+  </aside>
+  <main id="view" tabindex="-1"></main>
+</div>
+
+<div id="drawer" class="drawer" hidden><div class="drawer-box"><button class="ghost drawer-close" id="drawer-close">✕</button><div id="drawer-body"></div></div></div>
+<div id="toasts" class="toasts"></div>
+<div id="locked" class="locked" hidden>
+  <div class="card locked-card">
+    <h2>Second Brain</h2>
+    <p data-i18n="locked">Open the link printed by <code>sb web</code> to connect this tab.</p>
+  </div>
+</div>
+</body>
+</html>
