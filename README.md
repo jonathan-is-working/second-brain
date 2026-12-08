@@ -37,12 +37,11 @@ _A local-first, token-efficient second brain in Rust, with a vim-like terminal d
 
 ## ✨ Features
 
-- **Journal in, structure out**: checkboxes, dates, estimates and `+projects` are parsed by Rust; the rest goes to the model in **one batched call** per changed note, as validated JSON.
-- **Knowledge graph**: grand theme › theme › item, `[[links]]` with a reason, browsable in the terminal, in an offline HTML graph, in nvim or Obsidian.
-- **Planning**: deterministic scheduler, incremental replanning, daily briefing and alerts.
-- **Google Calendar & Tasks**: two-way task sync to your phone, work sessions in a dedicated calendar, plain-text events (`sb event "hackathon on nov 20 and 21"`).
-- **Terminal dashboard**: past · today · future at a glance, GitHub-style activity, themes tree, braille graph. English & French, 9 themes shared with nvim.
-- **Cheap and safe**: ~1.5k tokens per journal, unchanged notes cost nothing, daily budget, no tools for the model, every change undoable.
+- **Journal in, structure out** — Rust parses tasks, dates, and projects; one batched LLM call extracts the rest.
+- **Knowledge graph** — Organizes themes and `[[links]]`, browsable in the terminal, HTML, Neovim, or Obsidian.
+- **Deterministic planning** — Schedules work sessions, replans incrementally, and syncs two-way with Google Calendar & Tasks.
+- **Terminal dashboard** — Past, today, and upcoming views with activity heatmaps and 9 themes shared with Neovim.
+- **Cheap and undoable** — Skips unchanged notes, caps daily token usage, and keeps every change reversible.
 
 ---
 
