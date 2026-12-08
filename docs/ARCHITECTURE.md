@@ -5,8 +5,10 @@ Details behind the [README](../README.md): how `sb` understands, stores, plans a
 ## How notes are understood
 
 **Hierarchical themes (scales to thousands of items).** Everything is organised
-as *grand theme › theme › item* (e.g. Cybersécurité › Detection engineering ›
-"Labos SIEM"). The taxonomy itself stays small, so it is always in the prompt; item
+as *grand theme › theme › item* (e.g. Health › Running › "Half-marathon plan").
+The example grand themes and themes given to the model come from `[taxonomy]` in
+`config.toml` (with an optional `about` sentence and extra `rules`), so the tree grows
+along your own domains. The taxonomy itself stays small, so it is always in the prompt; item
 detail is loaded only where needed: while the whole map fits `knowledge_map_tokens`
 one call does everything, beyond that a routing call first picks the grand
 themes/themes a note touches, then extraction goes deep into just those. The
@@ -34,10 +36,10 @@ separated by blank lines), adjacent bullets, and an intro line ending with `:` f
 one block, so "7 date ideas" becomes one idea, not seven fragments. Pasted
 content works too: articles/posts are stored as opinions or claims (not facts),
 short lines and links (`crt.sh`, `SSRF dorks`) become **to-explore resources**, and
-everything is attached to broad **area hubs** (AI, Cybersecurity, Learning,
-Relationships…) that act as the backbone of the graph.
+everything is attached to broad **area hubs** (Work, Learning, Health,
+Finance…) that act as the backbone of the graph.
 
-Everything else (e.g. *"I have a mathematics exam next Thursday"*, *"I'm more
+Everything else (e.g. *"The quarterly report is due next Thursday"*, *"I'm more
 productive in the morning"*, *"This could be useful for my SaaS project"*) is batched
 per file into one model call that returns compact JSON, which Rust validates
 before anything is stored.
@@ -47,8 +49,11 @@ before anything is stored.
 One controller (`Brain`) with deterministic Rust components; the model is a
 function that turns text into validated JSON. No agent loop, no tools for the model.
 
+The repository is a Cargo workspace. `crates/sb-core` is the engine (no UI, no
+third-party service); the `sb` binary at the root adds the interfaces and integrations.
+
 ```
-src/
+crates/sb-core/src/          the engine, usable as a library
   brain.rs        controller handle: config + SQLite + provider + clock
   journal.rs      line-based Markdown block parser, checkbox/prefix extraction, heuristics
   dates.rs        relative date resolution (also fed to the model as hints)
@@ -59,18 +64,28 @@ src/
   retrieval.rs    L0 SQL answers, L1 FTS5/BM25, L3 bounded context pack
   tasks.rs        operational memory, priority score, task commands
   planner.rs      deterministic scheduler + incremental replanning diff
-  calendar.rs     Google OAuth (PKCE loopback), free/busy, dedicated calendar sync
   briefing.rs     daily briefing, proactive alerts (shown once per state)
   consolidate.rs  deferred maintenance, VACUUM INTO backups
-  gtasks.rs       two-way Google Tasks sync (signatures, tombstones)
-  gcal_admin.rs   events of your own calendar: list, delete/restore, periods, plain-text events
+  connect.rs      reflection pass: links new items to the graph, taxonomy routing
+  synth.rs        daily / weekly / monthly syntheses (+ synth_page.rs, synth.html)
   graph.rs        self-contained HTML knowledge graph (graph.html template, no network)
-  dash.rs         terminal dashboard (ratatui), English/French
-  theme.rs        interface themes shared with nvim (data/theme.json)
-  ui.rs           terminal spinner/progress (TTY only)
-  daemon.rs       event loop: notify watcher (+ polling fallback), persisted timers
   actions.rs      audit log + undo
   db.rs           schema/migrations (PRAGMA user_version), FTS helpers
+  ui.rs           terminal spinner/progress (TTY only)
+
+src/                         the `sb` application
+  main.rs         CLI
+  server.rs       HTTP API (job queue) for the Android app and the local web UI
+  api_reads.rs    read models shared by both clients (+ api_workspace.rs)
+  calendar.rs     Google OAuth (PKCE loopback), free/busy, dedicated calendar sync
+  gtasks.rs       two-way Google Tasks sync (signatures, tombstones)
+  gcal_admin.rs   events of your own calendar: list, delete/restore, periods, plain-text events
+  sync.rs         journal sync with the phone through git (three-way merge)
+  dash.rs         terminal dashboard (ratatui), English/French
+  theme.rs        interface themes shared with nvim (data/theme.json)
+  daemon.rs       event loop: notify watcher (+ polling fallback), persisted timers
+
+web/                         the browser UI: index.html, css/ and one js/ file per view, compiled into `sb`
 ```
 
 ### Memory model
