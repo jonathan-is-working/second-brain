@@ -9,6 +9,13 @@ minor versions).
 
 ### Added
 
+- `sb web`: a local web UI (today, journal editor with save & analyze, tasks,
+  knowledge tree, interactive graph, activity, history, Ctrl-K search and ask).
+- `sb-core` library crate: the engine without UI or integrations, with a
+  runnable example and `Provider::custom` to plug any model.
+- `[taxonomy]` configuration: your own example domains, a description of the
+  writer and extra extraction rules.
+- `scripts/demo.sh` and a neutral example week of journals.
 - Three-way Git synchronization for Markdown journals, with merge review.
 - Authenticated Android API for journal analysis, graph, activity, tasks,
   agenda, knowledge, and history. Analysis jobs survive service restarts.
@@ -17,6 +24,10 @@ minor versions).
 
 ### Changed
 
+- The repository is a Cargo workspace (`crates/sb-core` + the `sb` app).
+- Extraction prompt examples are neutral instead of student and security themed.
+- Text written to Google follows the content language; API messages are English.
+- Dashboard task rows align details on the right and end long titles with "…".
 - The agenda includes events added to the Second Brain calendar in Google.
 
 ## [0.1.0] - 2026-11-09

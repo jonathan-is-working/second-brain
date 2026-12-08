@@ -5,13 +5,23 @@ Thanks for your interest! Issues and pull requests are welcome.
 ## Before opening a pull request
 
 ```sh
-cargo fmt
-cargo clippy --all-targets -- -D warnings
-cargo test
+cargo fmt --all
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
 ```
 
 CI runs the same checks on Linux and macOS, plus a build with the minimum
 supported Rust version (see `rust-version` in `Cargo.toml`).
+
+## Where things go
+
+- `crates/sb-core`: the engine. It must stay free of UI code and third-party
+  services (no Google, no HTTP server, no terminal UI), so anyone can build on it.
+- `src/`: the `sb` application (CLI, dashboard, HTTP API, integrations).
+- `web/`: the browser UI. Plain HTML, CSS and JavaScript, no dependency and no
+  build step; everything rendered goes through `esc()` or `md()`. Shared code is
+  in `web/js/core.js`; a new view is one `web/js/<view>.js` (+ optional CSS), a
+  sidebar link in `index.html` and an entry in `ASSETS` in `src/server.rs`.
 
 ## Guidelines
 
@@ -24,8 +34,10 @@ supported Rust version (see `rust-version` in `Cargo.toml`).
   commands run only when the user starts them.
 - **Never write the user's journals.** Generated notes only change inside their
   `sb:begin` / `sb:end` blocks.
-- Interface text goes through `tr("français", "English")` in the dashboard so both
-  languages stay complete.
+- Interface text goes through `tr("français", "English")` in the dashboard and
+  `STRINGS` in `web/js/core.js` so both languages stay complete.
+- Keep defaults neutral: prompts and examples must not assume one person's
+  domains. Personal taxonomies belong in `[taxonomy]` in `config.toml`.
 - Keep the docs in sync: the command table in `README.md` and `CHANGELOG.md`
   (under *Unreleased*).
 
