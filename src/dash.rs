@@ -2434,20 +2434,14 @@ fn draw_tasks(f: &mut Frame, brain: &Brain, app: &mut App, area: Rect, finished:
         );
         return;
     }
+    // Title on the left (cut with an ellipsis), due date, estimate and project aligned on the right.
+    let width = area.width.saturating_sub(4) as usize;
     let items: Vec<ListItem> = rows
         .iter()
         .map(|t| {
-            let mut spans = vec![];
-            if finished {
+            let (lead, title_style) = if finished {
                 let (mark, col) = if t.status == "done" { ("✓ ", OK()) } else { ("✗ ", MUTED()) };
-                spans.push(Span::styled(mark, Style::new().fg(col)));
-                spans.push(Span::styled(t.title.clone(), Style::new().fg(MUTED()).add_modifier(Modifier::CROSSED_OUT)));
-                if let Some(c) = t.completed_at.as_deref().and_then(|c| crate::util::parse_ts(c).ok()) {
-                    spans.push(Span::styled(
-                        format!("  {}", brain.local(c).format("%d/%m %H:%M")),
-                        Style::new().fg(FAINT()),
-                    ));
-                }
+                (Span::styled(mark, Style::new().fg(col)), Style::new().fg(MUTED()).add_modifier(Modifier::CROSSED_OUT))
             } else {
                 let pri = match t.priority {
                     1 => DUE(),
@@ -2455,8 +2449,17 @@ fn draw_tasks(f: &mut Frame, brain: &Brain, app: &mut App, area: Rect, finished:
                     3 => TEXT(),
                     _ => MUTED(),
                 };
-                spans.push(Span::styled(format!("p{} ", t.priority), Style::new().fg(pri)));
-                spans.push(Span::styled(t.title.clone(), Style::new().fg(TEXT())));
+                (Span::styled(format!("p{} ", t.priority), Style::new().fg(pri)), Style::new().fg(TEXT()))
+            };
+            let mut meta: Vec<Span> = vec![];
+            if finished {
+                if let Some(c) = t.completed_at.as_deref().and_then(|c| crate::util::parse_ts(c).ok()) {
+                    meta.push(Span::styled(
+                        format!("  {}", brain.local(c).format("%d/%m %H:%M")),
+                        Style::new().fg(FAINT()),
+                    ));
+                }
+            } else {
                 if let Some(d) = t.due {
                     let days = (d - today).num_days();
                     let txt = match days {
@@ -2465,15 +2468,26 @@ fn draw_tasks(f: &mut Frame, brain: &Brain, app: &mut App, area: Rect, finished:
                         1 => tr("  demain", "  tomorrow").into(),
                         n => trf!("  dans {n} j", "  in {n} d"),
                     };
-                    spans.push(Span::styled(txt, Style::new().fg(if days <= 1 { DUE() } else { WARN() })));
+                    meta.push(Span::styled(txt, Style::new().fg(if days <= 1 { DUE() } else { WARN() })));
                 }
                 if let Some(e) = t.estimate_min {
-                    spans.push(Span::styled(format!("  ~{}", tasks::fmt_min(e)), Style::new().fg(MUTED())));
+                    meta.push(Span::styled(format!("  ~{}", tasks::fmt_min(e)), Style::new().fg(MUTED())));
                 }
             }
             if let Some(p) = &t.project {
-                spans.push(Span::styled(format!("  {p}"), Style::new().fg(FAINT())));
+                meta.push(Span::styled(format!("  {p}"), Style::new().fg(FAINT())));
             }
+            let len = |spans: &[Span]| spans.iter().map(|s| s.content.chars().count()).sum::<usize>();
+            let lead_len = lead.content.chars().count();
+            // Keep at least 22 characters of title: drop the project, then the estimate, if needed.
+            while !meta.is_empty() && lead_len + len(&meta) + 22 > width {
+                meta.pop();
+            }
+            let room = width.saturating_sub(lead_len + len(&meta));
+            let title = crate::util::truncate_chars(&t.title, room);
+            let pad = room.saturating_sub(title.chars().count());
+            let mut spans = vec![lead, Span::styled(title, title_style), Span::raw(" ".repeat(pad))];
+            spans.extend(meta);
             ListItem::new(Line::from(spans))
         })
         .collect();
