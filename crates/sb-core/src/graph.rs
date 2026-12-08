@@ -11,45 +11,45 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 
 #[derive(Serialize)]
-pub(crate) struct Item {
-    pub(crate) text: String,
+pub struct Item {
+    pub text: String,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub(crate) list: Vec<String>,
-    pub(crate) kind: String,
-    pub(crate) date: Option<String>,
-    pub(crate) src: Option<String>,
+    pub list: Vec<String>,
+    pub kind: String,
+    pub date: Option<String>,
+    pub src: Option<String>,
 }
 
 #[derive(Serialize)]
-pub(crate) struct Node {
-    pub(crate) id: String,
-    pub(crate) label: String,
-    pub(crate) kind: String,
-    pub(crate) summary: Option<String>,
-    pub(crate) path: Option<String>,
-    pub(crate) items: Vec<Item>,
+pub struct Node {
+    pub id: String,
+    pub label: String,
+    pub kind: String,
+    pub summary: Option<String>,
+    pub path: Option<String>,
+    pub items: Vec<Item>,
 }
 
 #[derive(Serialize)]
-pub(crate) struct Edge {
-    pub(crate) s: String,
-    pub(crate) t: String,
-    pub(crate) rel: String,
+pub struct Edge {
+    pub s: String,
+    pub t: String,
+    pub rel: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) why: Option<String>,
+    pub why: Option<String>,
 }
 
 #[derive(Serialize)]
-pub(crate) struct Graph {
-    pub(crate) lang: String,
-    pub(crate) title: String,
-    pub(crate) generated: String,
-    pub(crate) vault: String,
-    pub(crate) nodes: Vec<Node>,
-    pub(crate) edges: Vec<Edge>,
+pub struct Graph {
+    pub lang: String,
+    pub title: String,
+    pub generated: String,
+    pub vault: String,
+    pub nodes: Vec<Node>,
+    pub edges: Vec<Edge>,
 }
 
-pub(crate) fn build(brain: &Brain) -> Result<Graph> {
+pub fn build(brain: &Brain) -> Result<Graph> {
     let c = &brain.conn;
     let mut nodes: Vec<Node> = vec![];
     let mut edges: BTreeMap<(String, String), (String, Option<String>)> = BTreeMap::new();
