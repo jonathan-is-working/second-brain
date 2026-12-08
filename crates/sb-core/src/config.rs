@@ -26,6 +26,7 @@ pub struct Config {
     pub calendar: CalendarConfig,
     pub autonomy: AutonomyConfig,
     pub sync: SyncConfig,
+    pub taxonomy: TaxonomyConfig,
 }
 
 impl Default for Config {
@@ -42,6 +43,7 @@ impl Default for Config {
             calendar: CalendarConfig::default(),
             autonomy: AutonomyConfig::default(),
             sync: SyncConfig::default(),
+            taxonomy: TaxonomyConfig::default(),
         }
     }
 }
@@ -106,6 +108,33 @@ impl Default for BudgetConfig {
             memory_tokens: 800,
             knowledge_map_tokens: 2500,
             connect_map_tokens: 8000,
+        }
+    }
+}
+
+/// How the model organises your knowledge. The defaults are neutral examples: set
+/// your own domains here so the graph grows the way you think.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TaxonomyConfig {
+    /// Example grand themes (broad domains). Guidance, not a closed list.
+    pub areas: Vec<String>,
+    /// Example themes (sub-domains of a grand theme).
+    pub themes: Vec<String>,
+    /// One or two sentences about who writes the journal, given to the model as context.
+    pub about: String,
+    /// Extra extraction rules appended to the prompt, one sentence each.
+    pub rules: Vec<String>,
+}
+
+impl Default for TaxonomyConfig {
+    fn default() -> Self {
+        let v = |xs: &[&str]| xs.iter().map(|x| x.to_string()).collect();
+        TaxonomyConfig {
+            areas: v(&["Work", "Learning", "Technology", "Health", "Finance", "Relationships", "Creativity"]),
+            themes: v(&["Team meetings", "Reading notes", "Home lab", "Running", "Budgeting"]),
+            about: String::new(),
+            rules: Vec::new(),
         }
     }
 }
@@ -391,6 +420,16 @@ llm_extraction = true
 # After new items appear, a reflection pass links them to everything else (1 call).
 auto_connect = true
 min_block_words = 1
+
+[taxonomy]
+# How the model organises your knowledge: grand themes › themes › items.
+# These are examples it reuses and extends, not a closed list: describe your own world.
+areas = ["Work", "Learning", "Technology", "Health", "Finance", "Relationships", "Creativity"]
+themes = ["Team meetings", "Reading notes", "Home lab", "Running", "Budgeting"]
+# Optional context about you, e.g. "Nurse working night shifts, learning Spanish."
+about = ""
+# Optional extra extraction rules, one sentence each.
+rules = []
 
 [schedule]
 work_hours = ["mon-fri 09:00-12:30", "mon-fri 14:00-18:00", "sat 10:00-12:00"]

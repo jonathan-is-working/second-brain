@@ -152,8 +152,8 @@ impl Brain {
         format!(
             "Write all generated text in {lang}: concept/idea titles, summaries and reasons, even when examples are \
              in English; reuse existing names exactly. Grand theme and theme names may be in {lang} or English, \
-             whichever is the most natural name for that domain (e.g. IA or AI, Cybersécurité, Detection engineering, \
-             Prompt engineering); stay consistent with the existing taxonomy.{jargon} Never use em dashes or en dashes; \
+             whichever is the most natural name for that domain (an established English term such as \
+             Machine learning may stay in English); stay consistent with the existing taxonomy.{jargon} Never use em dashes or en dashes; \
              use a plain hyphen \"-\", a comma or a colon instead."
         )
     }
