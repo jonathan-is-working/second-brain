@@ -1,0 +1,3 @@
+/* History */
+.hist li { display: grid; grid-template-columns: 130px 90px 1fr auto; gap: 12px; align-items: center; }
+.hist .undone { opacity: .45; text-decoration: line-through; }
