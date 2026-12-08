@@ -28,6 +28,15 @@ pub enum Provider {
     None,
 }
 
+impl Provider {
+    /// Any function as the model: a local model, another vendor's API, a rules engine.
+    /// It receives the system prompt and the prompt and returns the model's text
+    /// (a JSON object when `Request::json` is set). Usage is logged as provider "mock".
+    pub fn custom(f: impl Fn(&Request) -> Result<String> + Send + Sync + 'static) -> Provider {
+        Provider::Mock(Arc::new(f))
+    }
+}
+
 impl std::fmt::Debug for Provider {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(self.name())
