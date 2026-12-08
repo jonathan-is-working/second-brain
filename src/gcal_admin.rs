@@ -205,7 +205,11 @@ pub fn block(
     let cal = crate::calendar::agent_calendar(brain, be)?;
     let mut body = json!({
         "summary": title,
-        "description": "Période bloquée par Second Brain : aucune session de travail planifiée ces jours-là.",
+        "description": if fr(brain) {
+            "Période bloquée par Second Brain : aucune session de travail planifiée ces jours-là."
+        } else {
+            "Blocked by Second Brain: no work session is planned on these days."
+        },
         "transparency": "opaque",
         "reminders": {"useDefault": false},
     });
@@ -279,8 +283,8 @@ pub struct NewEvent {
 impl NewEvent {
     pub fn describe(&self) -> String {
         let w = match &self.when {
-            When::Days(a, b) if a == b => format!("{a} (journée entière)"),
-            When::Days(a, b) => format!("{a} → {b} (journées entières)"),
+            When::Days(a, b) if a == b => format!("{a} (all day)"),
+            When::Days(a, b) => format!("{a} → {b} (all day)"),
             When::Timed(a, b) if a.date() == b.date() => {
                 format!("{} {}-{}", a.date(), a.format("%H:%M"), b.format("%H:%M"))
             }
@@ -437,7 +441,7 @@ pub fn from_form(date: &str, time: &str, title: &str, desc: &str, today: NaiveDa
         Some(s) => form_date(s, today).ok_or_else(bad_date)?,
         None => a,
     };
-    anyhow::ensure!(range.len() <= 2 && b >= a, "période invalide : « {} »", date.trim());
+    anyhow::ensure!(range.len() <= 2 && b >= a, "invalid period: \"{}\"", date.trim());
     let time = time.trim();
     let when = if time.is_empty() {
         When::Days(a, b)
@@ -453,10 +457,10 @@ pub fn from_form(date: &str, time: &str, title: &str, desc: &str, today: NaiveDa
             Some(e) => b.and_time(form_time(e).ok_or_else(bad_time)?),
             None => b.and_time(s) + Duration::hours(1),
         };
-        anyhow::ensure!(end > start, "l'heure de fin est avant le début");
+        anyhow::ensure!(end > start, "the end time is before the start");
         When::Timed(start, end)
     };
-    anyhow::ensure!((b - a).num_days() <= 60, "événement de plus de 60 jours");
+    anyhow::ensure!((b - a).num_days() <= 60, "event longer than 60 days");
     let desc = desc.trim();
     Ok(NewEvent {
         title: crate::util::truncate_chars(title, 120),
@@ -466,15 +470,21 @@ pub fn from_form(date: &str, time: &str, title: &str, desc: &str, today: NaiveDa
     })
 }
 
+/// Text written into Google follows the language of generated content.
+fn fr(brain: &Brain) -> bool {
+    brain.cfg.language.to_lowercase().starts_with("fr")
+}
+
 /// Write the event to the dedicated Second Brain calendar (never the account's
 /// default one) and record it as busy time, so the dashboard shows it, the planner
 /// keeps it free, and deleting it here or in Google removes it. Returns its id.
 pub fn create(brain: &Brain, be: &Backend, ev: &NewEvent) -> Result<String> {
     let cal = crate::calendar::agent_calendar(brain, be)?;
     let tz = &brain.cfg.timezone;
+    let signature = if fr(brain) { "Ajouté par Second Brain." } else { "Added by Second Brain." };
     let desc = match &ev.description {
-        Some(d) => format!("{d}\n\n— Ajouté par Second Brain."),
-        None => "Ajouté par Second Brain.".to_string(),
+        Some(d) => format!("{d}\n\n- {signature}"),
+        None => signature.to_string(),
     };
     let mut body = json!({ "summary": ev.title, "description": desc });
     match &ev.when {

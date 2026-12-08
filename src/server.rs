@@ -418,14 +418,10 @@ fn execute(mut brain: Brain, kind: &str, p: &Value) -> Result<Value> {
                     let sync = calendar::Backend::google(&brain)
                         .and_then(|backend| backend.map(|backend| calendar::sync(&brain, &backend, true)).transpose());
                     match sync {
-                        Ok(Some(report)) => messages.push(format!(
-                            "Google Calendar : {} ajouté(s), {} retiré(s)",
-                            report.pushed, report.removed
-                        )),
+                        Ok(Some(report)) => messages
+                            .push(format!("Google Calendar: {} added, {} removed", report.pushed, report.removed)),
                         Ok(None) => {}
-                        Err(error) => {
-                            messages.push(format!("Plan enregistré. Synchronisation Google à relancer : {error}"))
-                        }
+                        Err(error) => messages.push(format!("Plan saved. Google sync needs another run: {error}")),
                     }
                 }
             }
@@ -514,7 +510,7 @@ fn execute(mut brain: Brain, kind: &str, p: &Value) -> Result<Value> {
             let day = date(&brain, p, "date")?;
             let r = calendar::sync(&brain, &be, flag(p, "push"))?;
             if let Err(error) = crate::api_workspace::cache_calendar_month(&brain, &be, day) {
-                messages.push(format!("Titres des événements indisponibles : {error}"));
+                messages.push(format!("Event titles unavailable: {error}"));
             }
             json!({"pushed":r.pushed,"removed":r.removed})
         }
