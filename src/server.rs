@@ -229,7 +229,9 @@ const JS: &str = "text/javascript; charset=utf-8";
 const ASSETS: &[(&str, &str, &str)] = &[
     ("/", include_str!("../web/index.html"), HTML),
     ("/css/base.css", include_str!("../web/css/base.css"), CSS),
+    ("/css/tasks.css", include_str!("../web/css/tasks.css"), CSS),
     ("/js/core.js", include_str!("../web/js/core.js"), JS),
+    ("/js/tasks.js", include_str!("../web/js/tasks.js"), JS),
     ("/js/main.js", include_str!("../web/js/main.js"), JS),
 ];
 
