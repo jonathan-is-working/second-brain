@@ -471,7 +471,7 @@ fn execute(mut brain: Brain, kind: &str, p: &Value) -> Result<Value> {
             let blocked = path
                 .as_deref()
                 .and_then(|path| path.strip_prefix("journal/"))
-                .map_or_else(|| !reviews.is_empty(), |relative| reviews.iter().any(|review| review == relative));
+                .map_or(!reviews.is_empty(), |relative| reviews.iter().any(|review| review == relative));
             ensure!(!blocked, "Resolve journal merge reviews before analysis");
             if flag(p, "offline") {
                 brain.cfg.ingest.llm_extraction = false;

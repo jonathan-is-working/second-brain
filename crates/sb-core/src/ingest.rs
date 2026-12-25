@@ -560,105 +560,6 @@ fn extraction_prompt(brain: &Brain, batch: &[Pending], entry_date: NaiveDate) ->
     Ok((format!("{}\n- {}", extract_system(&brain.cfg), brain.language_rule()), p, route_calls))
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn system_prompt_uses_the_configured_taxonomy() {
-        let mut cfg = crate::config::Config::default();
-        cfg.taxonomy.enabled = true;
-        cfg.taxonomy.areas = vec!["Gardening".into(), "Music".into()];
-        cfg.taxonomy.themes = vec!["Tomatoes".into()];
-        cfg.taxonomy.about = "Retired teacher.".into();
-        cfg.taxonomy.rules = vec!["Recipes are resources.".into()];
-        let s = extract_system(&cfg);
-        assert!(s.contains("e.g. Gardening, Music)"));
-        assert!(s.contains("e.g. \"Tomatoes\")"));
-        assert!(s.contains("About the writer (context only, never extract it as an item): Retired teacher."));
-        assert!(s.ends_with("\n- Recipes are resources."));
-        assert!(!s.contains("{areas}") && !s.contains("{themes}"));
-    }
-
-    #[test]
-    fn stored_items_drop_task_refs_and_keep_what_one_call_applies() {
-        let mut items: Vec<serde_json::Value> =
-            (0..70).map(|i| serde_json::json!({"t":"idea","b":2,"title":format!("i{i}")})).collect();
-        items[0] = serde_json::json!({"t":"task","b":1,"title":"Write report","ref":42,"done":true});
-        let per = items_by_block(&serde_json::json!({ "items": items }), 2);
-        assert_eq!(per[0], vec![serde_json::json!({"t":"task","b":1,"title":"Write report","done":true})]);
-        assert_eq!(per[1].len(), memory::MAX_ITEMS - 1);
-        assert!(per[1].iter().all(|i| i["b"] == 1));
-        assert!(stored_items(r#"[{"t":"idea"}]"#).is_some());
-        assert!(stored_items("[1]").is_none() && stored_items("nope").is_none());
-    }
-
-    #[test]
-    fn theme_tree_is_off_by_default() {
-        let types = "[[types]]\nname = \"book\"\nfields = [{ name = \"author\" }]\n";
-        let mut cfg = toml::from_str::<crate::config::Config>(types).unwrap();
-        let s = extract_system(&cfg);
-        assert!(!s.contains("\"area\"") && !s.contains("\"theme\""));
-        assert!(!s.contains("two-level tree") && !s.contains("<taxonomy>"));
-        assert!(s.contains("<known> shows existing items."));
-        cfg.taxonomy.enabled = true;
-        let s = extract_system(&cfg);
-        assert!(s.contains("two-level tree") && s.contains("\"area\":\"Grand theme\""));
-    }
-
-    #[test]
-    fn system_prompt_asks_to_keep_the_writers_words() {
-        let s = extract_system(&crate::config::Config::default());
-        assert!(s.contains("Fidelity first."));
-        assert!(s.contains("never add commentary that is not in the note"));
-        assert!(s.contains("keep each element as written"));
-        assert!(!s.contains("self-contained summary"));
-        assert!(!s.contains("keep each element brief"));
-    }
-
-    #[test]
-    fn system_prompt_lists_declared_types() {
-        let mut cfg = crate::config::Config::default();
-        assert!(!extract_system(&cfg).contains("\"t\":\"item\""));
-        cfg.types = toml::from_str::<crate::config::Config>(
-            "[[types]]\nname = \"book\"\ndescribe = \"A book read or to read.\"\nfields = [{ name = \"author\" }]\n",
-        )
-        .unwrap()
-        .types;
-        let s = extract_system(&cfg);
-        assert!(s.contains("{\"t\":\"item\",\"type\":\"<type>\""));
-        assert!(s.ends_with("\n  \"book\": A book read or to read. Fields: author (text)."));
-    }
-
-    #[test]
-    fn remaps_miscounted_block_numbers() {
-        let mut v = serde_json::json!({"items":[
-            {"t":"resource","b":18,"title":"dr-cos.info","url":"http://dr-cos.info/"},
-            {"t":"resource","b":9,"title":"nowhere"},
-            {"t":"resource","b":1,"title":"sqlite.org"}
-        ]});
-        fix_block_refs(&mut v, &["crt.sh", "SSRF dorks", "http://dr-cos.info/\nread caption"]);
-        assert_eq!(v["items"][0]["b"], 3);
-        assert_eq!(v["items"][1]["b"], 9, "unknown stays invalid");
-        assert_eq!(v["items"][2]["b"], 1);
-    }
-
-    #[test]
-    fn batching_respects_budget_and_files() {
-        let mk = |id, src, n| Pending {
-            id,
-            source_id: src,
-            text: "word ".repeat(n),
-            entry_date: NaiveDate::MIN,
-            attempts: 0,
-            section: None,
-        };
-        let b = batches(vec![mk(1, 1, 100), mk(2, 1, 100), mk(3, 1, 2000), mk(4, 2, 10)], 400, 25);
-        let sizes: Vec<_> = b.iter().map(|x| x.len()).collect();
-        assert_eq!(sizes, vec![2, 1, 1]);
-    }
-}
-
 /// Models sometimes miscount block numbers. Re-attach an item whose `b` is out
 /// of range to the single block that contains its title/name/url; otherwise
 /// leave it for validation to reject.
@@ -793,4 +694,103 @@ pub fn reprocess(brain: &Brain, path: &Path) -> Result<ReprocessReport> {
     }
     rep.ingest = ingest_paths(brain, &[file])?;
     Ok(rep)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn system_prompt_uses_the_configured_taxonomy() {
+        let mut cfg = crate::config::Config::default();
+        cfg.taxonomy.enabled = true;
+        cfg.taxonomy.areas = vec!["Gardening".into(), "Music".into()];
+        cfg.taxonomy.themes = vec!["Tomatoes".into()];
+        cfg.taxonomy.about = "Retired teacher.".into();
+        cfg.taxonomy.rules = vec!["Recipes are resources.".into()];
+        let s = extract_system(&cfg);
+        assert!(s.contains("e.g. Gardening, Music)"));
+        assert!(s.contains("e.g. \"Tomatoes\")"));
+        assert!(s.contains("About the writer (context only, never extract it as an item): Retired teacher."));
+        assert!(s.ends_with("\n- Recipes are resources."));
+        assert!(!s.contains("{areas}") && !s.contains("{themes}"));
+    }
+
+    #[test]
+    fn stored_items_drop_task_refs_and_keep_what_one_call_applies() {
+        let mut items: Vec<serde_json::Value> =
+            (0..70).map(|i| serde_json::json!({"t":"idea","b":2,"title":format!("i{i}")})).collect();
+        items[0] = serde_json::json!({"t":"task","b":1,"title":"Write report","ref":42,"done":true});
+        let per = items_by_block(&serde_json::json!({ "items": items }), 2);
+        assert_eq!(per[0], vec![serde_json::json!({"t":"task","b":1,"title":"Write report","done":true})]);
+        assert_eq!(per[1].len(), memory::MAX_ITEMS - 1);
+        assert!(per[1].iter().all(|i| i["b"] == 1));
+        assert!(stored_items(r#"[{"t":"idea"}]"#).is_some());
+        assert!(stored_items("[1]").is_none() && stored_items("nope").is_none());
+    }
+
+    #[test]
+    fn theme_tree_is_off_by_default() {
+        let types = "[[types]]\nname = \"book\"\nfields = [{ name = \"author\" }]\n";
+        let mut cfg = toml::from_str::<crate::config::Config>(types).unwrap();
+        let s = extract_system(&cfg);
+        assert!(!s.contains("\"area\"") && !s.contains("\"theme\""));
+        assert!(!s.contains("two-level tree") && !s.contains("<taxonomy>"));
+        assert!(s.contains("<known> shows existing items."));
+        cfg.taxonomy.enabled = true;
+        let s = extract_system(&cfg);
+        assert!(s.contains("two-level tree") && s.contains("\"area\":\"Grand theme\""));
+    }
+
+    #[test]
+    fn system_prompt_asks_to_keep_the_writers_words() {
+        let s = extract_system(&crate::config::Config::default());
+        assert!(s.contains("Fidelity first."));
+        assert!(s.contains("never add commentary that is not in the note"));
+        assert!(s.contains("keep each element as written"));
+        assert!(!s.contains("self-contained summary"));
+        assert!(!s.contains("keep each element brief"));
+    }
+
+    #[test]
+    fn system_prompt_lists_declared_types() {
+        let mut cfg = crate::config::Config::default();
+        assert!(!extract_system(&cfg).contains("\"t\":\"item\""));
+        cfg.types = toml::from_str::<crate::config::Config>(
+            "[[types]]\nname = \"book\"\ndescribe = \"A book read or to read.\"\nfields = [{ name = \"author\" }]\n",
+        )
+        .unwrap()
+        .types;
+        let s = extract_system(&cfg);
+        assert!(s.contains("{\"t\":\"item\",\"type\":\"<type>\""));
+        assert!(s.ends_with("\n  \"book\": A book read or to read. Fields: author (text)."));
+    }
+
+    #[test]
+    fn remaps_miscounted_block_numbers() {
+        let mut v = serde_json::json!({"items":[
+            {"t":"resource","b":18,"title":"dr-cos.info","url":"http://dr-cos.info/"},
+            {"t":"resource","b":9,"title":"nowhere"},
+            {"t":"resource","b":1,"title":"sqlite.org"}
+        ]});
+        fix_block_refs(&mut v, &["crt.sh", "SSRF dorks", "http://dr-cos.info/\nread caption"]);
+        assert_eq!(v["items"][0]["b"], 3);
+        assert_eq!(v["items"][1]["b"], 9, "unknown stays invalid");
+        assert_eq!(v["items"][2]["b"], 1);
+    }
+
+    #[test]
+    fn batching_respects_budget_and_files() {
+        let mk = |id, src, n| Pending {
+            id,
+            source_id: src,
+            text: "word ".repeat(n),
+            entry_date: NaiveDate::MIN,
+            attempts: 0,
+            section: None,
+        };
+        let b = batches(vec![mk(1, 1, 100), mk(2, 1, 100), mk(3, 1, 2000), mk(4, 2, 10)], 400, 25);
+        let sizes: Vec<_> = b.iter().map(|x| x.len()).collect();
+        assert_eq!(sizes, vec![2, 1, 1]);
+    }
 }
