@@ -43,7 +43,7 @@ supported Rust version (see `rust-version` in `Cargo.toml`).
   `STRINGS` in `web/js/core.js` so both languages stay complete.
 - Keep defaults neutral: prompts and examples must not assume one person's
   domains. Personal taxonomies belong in `[taxonomy]` in `config.toml`.
-- Keep the docs in sync: the command table in `README.md` and `CHANGELOG.md`
+- Keep the docs in sync: the command table in `docs/commands.md` and `CHANGELOG.md`
   (under *Unreleased*).
 
 ## Reporting bugs
