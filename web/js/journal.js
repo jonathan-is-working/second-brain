@@ -87,8 +87,9 @@ views.journal = async (params) => {
     } catch (err) { state("unsaved"); toast(`${t("saveFailed")}: ${err.message}`, "err"); return false; }
   };
   $("#j-analyze").onclick = async (e) => {
+    const btn = e.currentTarget; // null once the handler has awaited
     if (!(await save())) return;
-    const btn = e.currentTarget; btn.disabled = true; btn.innerHTML = `<span class="spin"></span> ${esc(t("analyzing"))}`;
+    btn.disabled = true; btn.innerHTML = `<span class="spin"></span> ${esc(t("analyzing"))}`;
     try {
       const r = await api.job("ingest", { path: j.path });
       // The result fits in one line; the editor keeps the whole width.
